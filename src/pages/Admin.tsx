@@ -1,0 +1,219 @@
+import { useState } from 'react';
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+import { mockCandidates, mockJobs, mockActivityLog, mockSurveyQuestions } from '@/lib/mock-data';
+import { Trash2, Plus } from 'lucide-react';
+
+export default function Admin() {
+  const [newQuestion, setNewQuestion] = useState({ question: '', type: 'multiple_choice', options: '' });
+  const [newJob, setNewJob] = useState({ title: '', department: '', location: '', type: 'Full-time' });
+
+  return (
+    <DashboardLayout>
+      <div>
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold font-serif">Admin Panel</h1>
+          <p className="text-muted-foreground">System management and configuration</p>
+        </div>
+
+        <Tabs defaultValue="users">
+          <TabsList>
+            <TabsTrigger value="users">Users</TabsTrigger>
+            <TabsTrigger value="surveys">Survey Questions</TabsTrigger>
+            <TabsTrigger value="jobs">Job Roles</TabsTrigger>
+            <TabsTrigger value="activity">Activity Log</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="users" className="mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Manage Users</CardTitle>
+                <CardDescription>View and manage platform users</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {[
+                      { id: '1', name: 'Admin User', email: 'admin@demo.com', role: 'admin' },
+                      { id: '2', name: 'HR Manager', email: 'hr@demo.com', role: 'hr' },
+                      { id: '3', name: 'Tech Interviewer', email: 'interviewer@demo.com', role: 'interviewer' },
+                      ...mockCandidates.slice(0, 3).map(c => ({ id: c.id, name: c.fullname, email: c.email, role: 'candidate' })),
+                    ].map(u => (
+                      <TableRow key={u.id}>
+                        <TableCell className="font-medium">{u.name}</TableCell>
+                        <TableCell>{u.email}</TableCell>
+                        <TableCell className="capitalize">{u.role}</TableCell>
+                        <TableCell>
+                          <Button variant="ghost" size="icon" onClick={() => toast.info('User deleted (mock)')}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="surveys" className="mt-4 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Add Survey Question</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label>Question</Label>
+                    <Textarea value={newQuestion.question} onChange={e => setNewQuestion(p => ({ ...p, question: e.target.value }))} placeholder="Enter question text" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label>Type</Label>
+                      <Select value={newQuestion.type} onValueChange={v => setNewQuestion(p => ({ ...p, type: v }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
+                          <SelectItem value="short_answer">Short Answer</SelectItem>
+                          <SelectItem value="yes_no">Yes/No</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {newQuestion.type === 'multiple_choice' && (
+                      <div className="space-y-2">
+                        <Label>Options (comma separated)</Label>
+                        <Input value={newQuestion.options} onChange={e => setNewQuestion(p => ({ ...p, options: e.target.value }))} placeholder="Option 1, Option 2, ..." />
+                      </div>
+                    )}
+                  </div>
+                  <Button onClick={() => { toast.success('Question added (mock)'); setNewQuestion({ question: '', type: 'multiple_choice', options: '' }); }}>
+                    <Plus className="h-4 w-4 mr-1" /> Add Question
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="text-lg">Existing Questions</CardTitle></CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {mockSurveyQuestions.map((q, i) => (
+                    <div key={q.id} className="flex items-center justify-between py-2 px-3 bg-accent/50 rounded-md">
+                      <div>
+                        <p className="text-sm">{i + 1}. {q.question}</p>
+                        <p className="text-xs text-muted-foreground capitalize">{q.type.replace('_', '/')}</p>
+                      </div>
+                      <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="jobs" className="mt-4 space-y-4">
+            <Card>
+              <CardHeader><CardTitle className="text-lg">Create Job Role</CardTitle></CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Job Title</Label>
+                    <Input value={newJob.title} onChange={e => setNewJob(p => ({ ...p, title: e.target.value }))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Department</Label>
+                    <Input value={newJob.department} onChange={e => setNewJob(p => ({ ...p, department: e.target.value }))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Location</Label>
+                    <Input value={newJob.location} onChange={e => setNewJob(p => ({ ...p, location: e.target.value }))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Type</Label>
+                    <Select value={newJob.type} onValueChange={v => setNewJob(p => ({ ...p, type: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Full-time">Full-time</SelectItem>
+                        <SelectItem value="Part-time">Part-time</SelectItem>
+                        <SelectItem value="Contract">Contract</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Button className="mt-3" onClick={() => toast.success('Job created (mock)')}>
+                  <Plus className="h-4 w-4 mr-1" /> Create Job
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="text-lg">Existing Jobs</CardTitle></CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Department</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {mockJobs.map(j => (
+                      <TableRow key={j.id}>
+                        <TableCell className="font-medium">{j.title}</TableCell>
+                        <TableCell>{j.department}</TableCell>
+                        <TableCell>{j.location}</TableCell>
+                        <TableCell>{j.type}</TableCell>
+                        <TableCell className={j.status === 'open' ? 'text-success' : 'text-muted-foreground'}>{j.status === 'open' ? 'Open' : 'Closed'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="activity" className="mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">System Activity Log</CardTitle>
+                <CardDescription>Recent platform activity</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {mockActivityLog.map(a => (
+                    <div key={a.id} className="flex items-start justify-between py-2 border-b border-border last:border-0">
+                      <div>
+                        <p className="text-sm">{a.action}</p>
+                        <p className="text-xs text-muted-foreground">{a.user}</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground whitespace-nowrap">{a.date}</p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </DashboardLayout>
+  );
+}

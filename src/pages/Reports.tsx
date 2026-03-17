@@ -1,0 +1,97 @@
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { mockReports } from '@/lib/mock-data';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+
+const COLORS = ['hsl(220,14%,28%)', 'hsl(152,45%,42%)', 'hsl(38,92%,50%)', 'hsl(210,60%,50%)', 'hsl(262,50%,55%)'];
+
+export default function Reports() {
+  const statusData = [
+    { name: 'Shortlisted', value: mockReports.shortlisted },
+    { name: 'Rejected', value: mockReports.rejected },
+    { name: 'Selected', value: mockReports.selected },
+    { name: 'On Hold', value: mockReports.onHold },
+    { name: 'Under Review', value: mockReports.underReview },
+  ];
+
+  return (
+    <DashboardLayout>
+      <div>
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold font-serif">Reports</h1>
+          <p className="text-muted-foreground">Recruitment analytics and insights</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Total Applicants</p><p className="text-2xl font-bold font-serif">{mockReports.totalApplicants}</p></CardContent></Card>
+          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Shortlisted</p><p className="text-2xl font-bold font-serif text-success">{mockReports.shortlisted}</p></CardContent></Card>
+          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Rejected</p><p className="text-2xl font-bold font-serif text-destructive">{mockReports.rejected}</p></CardContent></Card>
+          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Avg Survey Score</p><p className="text-2xl font-bold font-serif">{mockReports.avgSurveyScore}/10</p></CardContent></Card>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Department Breakdown</CardTitle></CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={mockReports.departmentBreakdown}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(40,10%,90%)" />
+                  <XAxis dataKey="department" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="hsl(220,14%,28%)" radius={[4,4,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Candidate Status Distribution</CardTitle></CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={260}>
+                <PieChart>
+                  <Pie data={statusData} cx="50%" cy="50%" outerRadius={90} dataKey="value" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
+                    {statusData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Monthly Application Trend</CardTitle></CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={mockReports.monthlyTrend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(40,10%,90%)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="applicants" stroke="hsl(220,14%,28%)" strokeWidth={2} dot={{ fill: 'hsl(220,14%,28%)' }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Hiring Source Analysis</CardTitle></CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={mockReports.hiringSourceAnalysis} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(40,10%,90%)" />
+                  <XAxis type="number" tick={{ fontSize: 12 }} />
+                  <YAxis dataKey="source" type="category" tick={{ fontSize: 12 }} width={100} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="hsl(152,45%,42%)" radius={[0,4,4,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+}
