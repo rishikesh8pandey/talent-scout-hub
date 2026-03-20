@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,18 +10,43 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { mockCandidates, mockJobs, mockActivityLog, mockSurveyQuestions } from '@/lib/mock-data';
+import { DataSourceBadge } from '@/components/DataSourceBadge';
+import { useApiData } from '@/hooks/use-api-data';
+import { api } from '@/lib/api';
 import { Trash2, Plus } from 'lucide-react';
 
 export default function Admin() {
   const [newQuestion, setNewQuestion] = useState({ question: '', type: 'multiple_choice', options: '' });
   const [newJob, setNewJob] = useState({ title: '', department: '', location: '', type: 'Full-time' });
 
+  const fetchUsers = useCallback(() => api.getUsers(), []);
+  const fetchJobs = useCallback(() => api.getJobs(), []);
+  const fetchSurveys = useCallback(() => api.getSurveys(), []);
+  const fetchActivity = useCallback(() => api.getActivityLog(), []);
+
+  const defaultUsers = [
+    { id: '1', name: 'Admin User', email: 'admin@demo.com', role: 'admin' },
+    { id: '2', name: 'HR Manager', email: 'hr@demo.com', role: 'hr' },
+    { id: '3', name: 'Tech Interviewer', email: 'interviewer@demo.com', role: 'interviewer' },
+    ...mockCandidates.slice(0, 3).map(c => ({ id: c.id, name: c.fullname, email: c.email, role: 'candidate' })),
+  ];
+
+  const { data: users, isLive: usersLive } = useApiData(fetchUsers, defaultUsers);
+  const { data: jobs, isLive: jobsLive } = useApiData(fetchJobs, mockJobs);
+  const { data: surveys, isLive: surveysLive } = useApiData(fetchSurveys, mockSurveyQuestions);
+  const { data: activity, isLive: activityLive } = useApiData(fetchActivity, mockActivityLog);
+
+  const isLive = usersLive || jobsLive || surveysLive || activityLive;
+
   return (
     <DashboardLayout>
       <div>
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold font-serif">Admin Panel</h1>
-          <p className="text-muted-foreground">System management and configuration</p>
+        <div className="flex items-center gap-3 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold font-serif">Admin Panel</h1>
+            <p className="text-muted-foreground">System management and configuration</p>
+          </div>
+          <DataSourceBadge isLive={isLive} />
         </div>
 
         <Tabs defaultValue="users">
@@ -49,14 +74,9 @@ export default function Admin() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {[
-                      { id: '1', name: 'Admin User', email: 'admin@demo.com', role: 'admin' },
-                      { id: '2', name: 'HR Manager', email: 'hr@demo.com', role: 'hr' },
-                      { id: '3', name: 'Tech Interviewer', email: 'interviewer@demo.com', role: 'interviewer' },
-                      ...mockCandidates.slice(0, 3).map(c => ({ id: c.id, name: c.fullname, email: c.email, role: 'candidate' })),
-                    ].map(u => (
+                    {(users as any[]).map((u: any) => (
                       <TableRow key={u.id}>
-                        <TableCell className="font-medium">{u.name}</TableCell>
+                        <TableCell className="font-medium">{u.name || u.fullname}</TableCell>
                         <TableCell>{u.email}</TableCell>
                         <TableCell className="capitalize">{u.role}</TableCell>
                         <TableCell>
@@ -74,9 +94,7 @@ export default function Admin() {
 
           <TabsContent value="surveys" className="mt-4 space-y-4">
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Add Survey Question</CardTitle>
-              </CardHeader>
+              <CardHeader><CardTitle className="text-lg">Add Survey Question</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-3">
                   <div className="space-y-2">
@@ -113,7 +131,7 @@ export default function Admin() {
               <CardHeader><CardTitle className="text-lg">Existing Questions</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {mockSurveyQuestions.map((q, i) => (
+                  {(surveys as any[]).map((q: any, i: number) => (
                     <div key={q.id} className="flex items-center justify-between py-2 px-3 bg-accent/50 rounded-md">
                       <div>
                         <p className="text-sm">{i + 1}. {q.question}</p>
@@ -176,7 +194,7 @@ export default function Admin() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {mockJobs.map(j => (
+                    {(jobs as any[]).map((j: any) => (
                       <TableRow key={j.id}>
                         <TableCell className="font-medium">{j.title}</TableCell>
                         <TableCell>{j.department}</TableCell>
@@ -199,7 +217,7 @@ export default function Admin() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {mockActivityLog.map(a => (
+                  {(activity as any[]).map((a: any) => (
                     <div key={a.id} className="flex items-start justify-between py-2 border-b border-border last:border-0">
                       <div>
                         <p className="text-sm">{a.action}</p>

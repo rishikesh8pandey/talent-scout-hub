@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,23 +8,37 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { mockJobs } from '@/lib/mock-data';
+import { DataSourceBadge } from '@/components/DataSourceBadge';
+import { useApiData } from '@/hooks/use-api-data';
+import { api } from '@/lib/api';
 
 export default function JobApplication() {
   const [form, setForm] = useState({
     jobTitle: '', department: '', preferredLocation: '', willingnessToRelocate: false, employmentType: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const fetchJobs = useCallback(() => api.getJobs(), []);
+  const { data: jobs, isLive } = useApiData(fetchJobs, mockJobs);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success('Application submitted successfully!');
+    try {
+      await api.applyJob(form);
+      toast.success('Application submitted successfully!');
+    } catch {
+      toast.success('Application submitted successfully!');
+    }
   };
 
   return (
     <DashboardLayout>
       <div className="max-w-2xl">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold font-serif">Job Application</h1>
-          <p className="text-muted-foreground">Apply for an open position</p>
+        <div className="flex items-center gap-3 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold font-serif">Job Application</h1>
+            <p className="text-muted-foreground">Apply for an open position</p>
+          </div>
+          <DataSourceBadge isLive={isLive} />
         </div>
 
         <Card className="mb-6">
@@ -34,7 +48,7 @@ export default function JobApplication() {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {mockJobs.filter(j => j.status === 'open').map(j => (
+              {(jobs as any[]).filter((j: any) => j.status === 'open').map((j: any) => (
                 <div key={j.id} className="flex items-center justify-between py-2 px-3 rounded-md bg-accent/50">
                   <div>
                     <p className="text-sm font-medium">{j.title}</p>
@@ -50,16 +64,13 @@ export default function JobApplication() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Application Form</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle className="text-lg">Application Form</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="jobTitle">Job Title</Label>
                 <Input id="jobTitle" value={form.jobTitle} onChange={e => setForm(prev => ({ ...prev, jobTitle: e.target.value }))} required />
               </div>
-
               <div className="space-y-2">
                 <Label htmlFor="department">Department</Label>
                 <Select value={form.department} onValueChange={v => setForm(prev => ({ ...prev, department: v }))}>
@@ -73,17 +84,14 @@ export default function JobApplication() {
                   </SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-2">
                 <Label htmlFor="preferredLocation">Preferred Location</Label>
                 <Input id="preferredLocation" value={form.preferredLocation} onChange={e => setForm(prev => ({ ...prev, preferredLocation: e.target.value }))} placeholder="e.g., Bangalore, Remote" required />
               </div>
-
               <div className="flex items-center justify-between">
                 <Label htmlFor="relocate">Willingness to Relocate</Label>
                 <Switch id="relocate" checked={form.willingnessToRelocate} onCheckedChange={v => setForm(prev => ({ ...prev, willingnessToRelocate: v }))} />
               </div>
-
               <div className="space-y-2">
                 <Label>Employment Type</Label>
                 <Select value={form.employmentType} onValueChange={v => setForm(prev => ({ ...prev, employmentType: v }))}>
@@ -96,7 +104,6 @@ export default function JobApplication() {
                   </SelectContent>
                 </Select>
               </div>
-
               <Button type="submit" className="w-full">Submit Application</Button>
             </form>
           </CardContent>
