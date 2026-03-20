@@ -1,9 +1,14 @@
+import { useCallback } from 'react';
 import { useAuth } from '@/lib/auth';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { mockCandidates, mockJobs, mockReports } from '@/lib/mock-data';
 import { Users, Briefcase, CheckCircle, Clock, XCircle, TrendingUp } from 'lucide-react';
 import StatusBadge from '@/components/StatusBadge';
+import { DataSourceBadge } from '@/components/DataSourceBadge';
+import { useApiData } from '@/hooks/use-api-data';
+import { api } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function StatCard({ title, value, icon: Icon, description }: { title: string; value: string | number; icon: React.ElementType; description?: string }) {
   return (
@@ -21,44 +26,57 @@ function StatCard({ title, value, icon: Icon, description }: { title: string; va
 }
 
 function AdminDashboard() {
+  const fetchCandidates = useCallback(() => api.getCandidates(), []);
+  const fetchJobs = useCallback(() => api.getJobs(), []);
+  const fetchReports = useCallback(() => api.getReports(), []);
+
+  const { data: candidates, isLive: candidatesLive, loading: cLoading } = useApiData(fetchCandidates, mockCandidates);
+  const { data: jobs, isLive: jobsLive } = useApiData(fetchJobs, mockJobs);
+  const { data: reports, isLive: reportsLive } = useApiData(fetchReports, mockReports);
+
+  const isLive = candidatesLive || jobsLive || reportsLive;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold font-serif">Admin Dashboard</h1>
-        <p className="text-muted-foreground">System overview and management</p>
+      <div className="flex items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold font-serif">Admin Dashboard</h1>
+          <p className="text-muted-foreground">System overview and management</p>
+        </div>
+        <DataSourceBadge isLive={isLive} />
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Applicants" value={mockReports.totalApplicants} icon={Users} description="+12 this week" />
-        <StatCard title="Open Positions" value={mockJobs.filter(j => j.status === 'open').length} icon={Briefcase} />
-        <StatCard title="Selected" value={mockReports.selected} icon={CheckCircle} description="11.5% conversion" />
-        <StatCard title="Avg Survey Score" value={mockReports.avgSurveyScore} icon={TrendingUp} description="out of 10" />
+        <StatCard title="Total Applicants" value={reports.totalApplicants} icon={Users} description="+12 this week" />
+        <StatCard title="Open Positions" value={jobs.filter((j: any) => j.status === 'open').length} icon={Briefcase} />
+        <StatCard title="Selected" value={reports.selected} icon={CheckCircle} description="11.5% conversion" />
+        <StatCard title="Avg Survey Score" value={reports.avgSurveyScore} icon={TrendingUp} description="out of 10" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Recent Candidates</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle className="text-lg">Recent Candidates</CardTitle></CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {mockCandidates.slice(0, 5).map(c => (
-                <div key={c.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                  <div>
-                    <p className="text-sm font-medium">{c.fullname}</p>
-                    <p className="text-xs text-muted-foreground">{c.role} · {c.department}</p>
+            {cLoading ? (
+              <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+            ) : (
+              <div className="space-y-3">
+                {candidates.slice(0, 5).map((c: any) => (
+                  <div key={c.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                    <div>
+                      <p className="text-sm font-medium">{c.fullname}</p>
+                      <p className="text-xs text-muted-foreground">{c.role} · {c.department}</p>
+                    </div>
+                    <StatusBadge status={c.status} />
                   </div>
-                  <StatusBadge status={c.status} />
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Open Positions</CardTitle>
-          </CardHeader>
+          <CardHeader><CardTitle className="text-lg">Open Positions</CardTitle></CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {mockJobs.map(j => (
+              {jobs.map((j: any) => (
                 <div key={j.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                   <div>
                     <p className="text-sm font-medium">{j.title}</p>
@@ -78,17 +96,26 @@ function AdminDashboard() {
 }
 
 function HRDashboard() {
+  const fetchCandidates = useCallback(() => api.getCandidates(), []);
+  const fetchReports = useCallback(() => api.getReports(), []);
+
+  const { data: candidates, isLive, loading } = useApiData(fetchCandidates, mockCandidates);
+  const { data: reports } = useApiData(fetchReports, mockReports);
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold font-serif">HR Dashboard</h1>
-        <p className="text-muted-foreground">Manage recruitment pipeline</p>
+      <div className="flex items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold font-serif">HR Dashboard</h1>
+          <p className="text-muted-foreground">Manage recruitment pipeline</p>
+        </div>
+        <DataSourceBadge isLive={isLive} />
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Applicants" value={mockReports.totalApplicants} icon={Users} />
-        <StatCard title="Shortlisted" value={mockReports.shortlisted} icon={CheckCircle} />
-        <StatCard title="Under Review" value={mockReports.underReview} icon={Clock} />
-        <StatCard title="Rejected" value={mockReports.rejected} icon={XCircle} />
+        <StatCard title="Total Applicants" value={reports.totalApplicants} icon={Users} />
+        <StatCard title="Shortlisted" value={reports.shortlisted} icon={CheckCircle} />
+        <StatCard title="Under Review" value={reports.underReview} icon={Clock} />
+        <StatCard title="Rejected" value={reports.rejected} icon={XCircle} />
       </div>
       <Card>
         <CardHeader>
@@ -96,17 +123,21 @@ function HRDashboard() {
           <CardDescription>Recent candidate activity</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {mockCandidates.map(c => (
-              <div key={c.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                <div className="flex-1">
-                  <p className="text-sm font-medium">{c.fullname}</p>
-                  <p className="text-xs text-muted-foreground">{c.role} · {c.experience} · {c.skills}</p>
+          {loading ? (
+            <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+          ) : (
+            <div className="space-y-3">
+              {candidates.map((c: any) => (
+                <div key={c.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">{c.fullname}</p>
+                    <p className="text-xs text-muted-foreground">{c.role} · {c.experience} · {c.skills}</p>
+                  </div>
+                  <StatusBadge status={c.status} />
                 </div>
-                <StatusBadge status={c.status} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -114,12 +145,19 @@ function HRDashboard() {
 }
 
 function InterviewerDashboard() {
-  const interviewCandidates = mockCandidates.filter(c => ['shortlisted', 'interview'].includes(c.status));
+  const fetchCandidates = useCallback(() => api.getCandidates({ status: 'shortlisted' }), []);
+  const { data: allCandidates, isLive, loading } = useApiData(fetchCandidates, mockCandidates);
+
+  const interviewCandidates = allCandidates.filter((c: any) => ['shortlisted', 'interview'].includes(c.status));
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold font-serif">Interviewer Dashboard</h1>
-        <p className="text-muted-foreground">Candidates awaiting your evaluation</p>
+      <div className="flex items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold font-serif">Interviewer Dashboard</h1>
+          <p className="text-muted-foreground">Candidates awaiting your evaluation</p>
+        </div>
+        <DataSourceBadge isLive={isLive} />
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard title="Pending Reviews" value={interviewCandidates.length} icon={Clock} />
@@ -127,21 +165,23 @@ function InterviewerDashboard() {
         <StatCard title="This Week" value={2} icon={TrendingUp} />
       </div>
       <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Assigned Candidates</CardTitle>
-        </CardHeader>
+        <CardHeader><CardTitle className="text-lg">Assigned Candidates</CardTitle></CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {interviewCandidates.map(c => (
-              <div key={c.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                <div>
-                  <p className="text-sm font-medium">{c.fullname}</p>
-                  <p className="text-xs text-muted-foreground">{c.role} · {c.experience}</p>
+          {loading ? (
+            <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+          ) : (
+            <div className="space-y-3">
+              {interviewCandidates.map((c: any) => (
+                <div key={c.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                  <div>
+                    <p className="text-sm font-medium">{c.fullname}</p>
+                    <p className="text-xs text-muted-foreground">{c.role} · {c.experience}</p>
+                  </div>
+                  <StatusBadge status={c.status} />
                 </div>
-                <StatusBadge status={c.status} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -161,9 +201,7 @@ function CandidateDashboard() {
         <StatCard title="Surveys Completed" value={1} icon={CheckCircle} />
       </div>
       <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Your Applications</CardTitle>
-        </CardHeader>
+        <CardHeader><CardTitle className="text-lg">Your Applications</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-3">
             <div className="flex items-center justify-between py-2 border-b border-border">

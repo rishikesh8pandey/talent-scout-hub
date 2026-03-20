@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import StatusBadge from '@/components/StatusBadge';
+import { DataSourceBadge } from '@/components/DataSourceBadge';
 import { mockCandidates, statusLabels } from '@/lib/mock-data';
+import { useApiData } from '@/hooks/use-api-data';
+import { api } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Search } from 'lucide-react';
 
 export default function Candidates() {
@@ -13,7 +17,10 @@ export default function Candidates() {
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const filtered = mockCandidates.filter(c => {
+  const fetchCandidates = useCallback(() => api.getCandidates(), []);
+  const { data: candidates, isLive, loading } = useApiData(fetchCandidates, mockCandidates);
+
+  const filtered = candidates.filter((c: any) => {
     const matchSearch = c.fullname.toLowerCase().includes(search.toLowerCase()) ||
       c.skills.toLowerCase().includes(search.toLowerCase()) ||
       c.role.toLowerCase().includes(search.toLowerCase());
@@ -22,14 +29,17 @@ export default function Candidates() {
     return matchSearch && matchDept && matchStatus;
   });
 
-  const departments = [...new Set(mockCandidates.map(c => c.department))];
+  const departments = [...new Set(candidates.map((c: any) => c.department))];
 
   return (
     <DashboardLayout>
       <div>
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold font-serif">Candidates</h1>
-          <p className="text-muted-foreground">View and filter candidate applications</p>
+        <div className="flex items-center gap-3 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold font-serif">Candidates</h1>
+            <p className="text-muted-foreground">View and filter candidate applications</p>
+          </div>
+          <DataSourceBadge isLive={isLive} />
         </div>
 
         <Card>
@@ -43,7 +53,7 @@ export default function Candidates() {
                 <SelectTrigger className="w-[160px]"><SelectValue placeholder="Department" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Departments</SelectItem>
-                  {departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                  {departments.map(d => <SelectItem key={d as string} value={d as string}>{d as string}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -56,35 +66,39 @@ export default function Candidates() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Experience</TableHead>
-                  <TableHead>Skills</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map(c => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.fullname}</TableCell>
-                    <TableCell>{c.role}</TableCell>
-                    <TableCell>{c.department}</TableCell>
-                    <TableCell>{c.experience}</TableCell>
-                    <TableCell className="max-w-[200px] truncate text-xs">{c.skills}</TableCell>
-                    <TableCell><StatusBadge status={c.status} /></TableCell>
-                  </TableRow>
-                ))}
-                {filtered.length === 0 && (
+            {loading ? (
+              <div className="space-y-3">{[1,2,3,4].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+            ) : (
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">No candidates found</TableCell>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Experience</TableHead>
+                    <TableHead>Skills</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((c: any) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-medium">{c.fullname}</TableCell>
+                      <TableCell>{c.role}</TableCell>
+                      <TableCell>{c.department}</TableCell>
+                      <TableCell>{c.experience}</TableCell>
+                      <TableCell className="max-w-[200px] truncate text-xs">{c.skills}</TableCell>
+                      <TableCell><StatusBadge status={c.status} /></TableCell>
+                    </TableRow>
+                  ))}
+                  {filtered.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground py-8">No candidates found</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       </div>
