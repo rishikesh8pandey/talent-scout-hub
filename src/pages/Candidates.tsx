@@ -5,8 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import StatusBadge from '@/components/StatusBadge';
-import { DataSourceBadge } from '@/components/DataSourceBadge';
-import { mockCandidates, statusLabels } from '@/lib/mock-data';
+import { ErrorState } from '@/components/ErrorState';
+import { statusLabels } from '@/lib/mock-data';
 import { useApiData } from '@/hooks/use-api-data';
 import { api } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,28 +18,25 @@ export default function Candidates() {
   const [statusFilter, setStatusFilter] = useState('all');
 
   const fetchCandidates = useCallback(() => api.getCandidates(), []);
-  const { data: candidates, isLive, loading } = useApiData(fetchCandidates, mockCandidates);
+  const { data: candidates, loading, error, refetch } = useApiData(fetchCandidates, []);
 
   const filtered = candidates.filter((c: any) => {
-    const matchSearch = c.fullname.toLowerCase().includes(search.toLowerCase()) ||
-      c.skills.toLowerCase().includes(search.toLowerCase()) ||
-      c.role.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = c.fullname?.toLowerCase().includes(search.toLowerCase()) ||
+      c.skills?.toLowerCase().includes(search.toLowerCase()) ||
+      c.role?.toLowerCase().includes(search.toLowerCase());
     const matchDept = deptFilter === 'all' || c.department === deptFilter;
     const matchStatus = statusFilter === 'all' || c.status === statusFilter;
     return matchSearch && matchDept && matchStatus;
   });
 
-  const departments = [...new Set(candidates.map((c: any) => c.department))];
+  const departments = [...new Set(candidates.map((c: any) => c.department).filter(Boolean))];
 
   return (
     <DashboardLayout>
       <div>
-        <div className="flex items-center gap-3 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold font-serif">Candidates</h1>
-            <p className="text-muted-foreground">View and filter candidate applications</p>
-          </div>
-          <DataSourceBadge isLive={isLive} />
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold font-serif">Candidates</h1>
+          <p className="text-muted-foreground">View and filter candidate applications</p>
         </div>
 
         <Card>
@@ -66,7 +63,7 @@ export default function Candidates() {
             </div>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {error ? <ErrorState message={error} onRetry={refetch} /> : loading ? (
               <div className="space-y-3">{[1,2,3,4].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
             ) : (
               <Table>
@@ -82,7 +79,7 @@ export default function Candidates() {
                 </TableHeader>
                 <TableBody>
                   {filtered.map((c: any) => (
-                    <TableRow key={c.id}>
+                    <TableRow key={c.id || c._id}>
                       <TableCell className="font-medium">{c.fullname}</TableCell>
                       <TableCell>{c.role}</TableCell>
                       <TableCell>{c.department}</TableCell>

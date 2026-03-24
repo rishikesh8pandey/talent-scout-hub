@@ -7,8 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { mockJobs } from '@/lib/mock-data';
-import { DataSourceBadge } from '@/components/DataSourceBadge';
+import { ErrorState } from '@/components/ErrorState';
 import { useApiData } from '@/hooks/use-api-data';
 import { api } from '@/lib/api';
 
@@ -18,27 +17,24 @@ export default function JobApplication() {
   });
 
   const fetchJobs = useCallback(() => api.getJobs(), []);
-  const { data: jobs, isLive } = useApiData(fetchJobs, mockJobs);
+  const { data: jobs, error, refetch } = useApiData(fetchJobs, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await api.applyJob(form);
       toast.success('Application submitted successfully!');
-    } catch {
-      toast.success('Application submitted successfully!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to submit application');
     }
   };
 
   return (
     <DashboardLayout>
       <div className="max-w-2xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold font-serif">Job Application</h1>
-            <p className="text-muted-foreground">Apply for an open position</p>
-          </div>
-          <DataSourceBadge isLive={isLive} />
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold font-serif">Job Application</h1>
+          <p className="text-muted-foreground">Apply for an open position</p>
         </div>
 
         <Card className="mb-6">
@@ -47,19 +43,23 @@ export default function JobApplication() {
             <CardDescription>Currently available roles</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              {(jobs as any[]).filter((j: any) => j.status === 'open').map((j: any) => (
-                <div key={j.id} className="flex items-center justify-between py-2 px-3 rounded-md bg-accent/50">
-                  <div>
-                    <p className="text-sm font-medium">{j.title}</p>
-                    <p className="text-xs text-muted-foreground">{j.department} · {j.location} · {j.type}</p>
+            {error ? <ErrorState message={error} onRetry={refetch} /> : (jobs as any[]).filter((j: any) => j.status === 'open').length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">No open positions available</p>
+            ) : (
+              <div className="space-y-2">
+                {(jobs as any[]).filter((j: any) => j.status === 'open').map((j: any) => (
+                  <div key={j.id || j._id} className="flex items-center justify-between py-2 px-3 rounded-md bg-accent/50">
+                    <div>
+                      <p className="text-sm font-medium">{j.title}</p>
+                      <p className="text-xs text-muted-foreground">{j.department} · {j.location} · {j.type}</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => setForm(prev => ({ ...prev, jobTitle: j.title, department: j.department }))}>
+                      Select
+                    </Button>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => setForm(prev => ({ ...prev, jobTitle: j.title, department: j.department }))}>
-                    Select
-                  </Button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 

@@ -1,14 +1,70 @@
+import { useCallback } from 'react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StatusBadge from '@/components/StatusBadge';
+import { ErrorState } from '@/components/ErrorState';
+import { useApiData } from '@/hooks/use-api-data';
+import { api } from '@/lib/api';
 import { CheckCircle, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const statusFlow = ['applied', 'under_review', 'shortlisted', 'interview', 'selected'];
-const currentStatus = 'under_review';
 
 export default function CandidateStatus() {
+  const fetchCandidates = useCallback(() => api.getCandidates(), []);
+  const { data: candidates, loading, error, refetch } = useApiData(fetchCandidates, []);
+
+  const myApplication = candidates[0];
+  const currentStatus = myApplication?.status || 'applied';
   const currentIdx = statusFlow.indexOf(currentStatus);
+
+  if (error) {
+    return (
+      <DashboardLayout>
+        <div className="max-w-2xl">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold font-serif">Application Status</h1>
+            <p className="text-muted-foreground">Track your recruitment progress</p>
+          </div>
+          <ErrorState message={error} onRetry={refetch} />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="max-w-2xl">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold font-serif">Application Status</h1>
+            <p className="text-muted-foreground">Track your recruitment progress</p>
+          </div>
+          <Skeleton className="h-32 w-full mb-6" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!myApplication) {
+    return (
+      <DashboardLayout>
+        <div className="max-w-2xl">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold font-serif">Application Status</h1>
+            <p className="text-muted-foreground">Track your recruitment progress</p>
+          </div>
+          <Card>
+            <CardContent className="py-12 text-center">
+              <p className="text-sm text-muted-foreground">No application found. Submit your profile to get started.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout>
@@ -25,7 +81,6 @@ export default function CandidateStatus() {
           <CardContent>
             <div className="flex items-center gap-3">
               <StatusBadge status={currentStatus} />
-              <span className="text-sm text-muted-foreground">as of March 15, 2026</span>
             </div>
           </CardContent>
         </Card>
