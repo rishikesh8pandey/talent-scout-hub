@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,14 +23,16 @@ export default function Register() {
     if (!role) { toast.error('Please select a role'); return; }
     setLoading(true);
 
-    // Mock registration
-    login(
-      { id: Date.now().toString(), fullname, email, role: role as any },
-      'mock-token'
-    );
-    toast.success('Account created successfully!');
-    navigate('/dashboard');
-    setLoading(false);
+    try {
+      const res = await api.register({ fullname, email, password, role });
+      login(res.user, res.token);
+      toast.success('Account created successfully!');
+      navigate('/dashboard');
+    } catch (err: any) {
+      toast.error(err.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
