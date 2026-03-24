@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,40 +15,20 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  // Demo accounts for quick access
-  const demoAccounts = [
-    { role: 'admin', email: 'admin@demo.com', name: 'Admin User' },
-    { role: 'hr', email: 'hr@demo.com', name: 'HR Manager' },
-    { role: 'interviewer', email: 'interviewer@demo.com', name: 'Tech Interviewer' },
-    { role: 'candidate', email: 'candidate@demo.com', name: 'John Candidate' },
-  ] as const;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
-    // Mock login — in production, call api.login()
-    const demo = demoAccounts.find(a => a.email === email);
-    if (demo) {
-      login(
-        { id: demo.role, fullname: demo.name, email: demo.email, role: demo.role },
-        'mock-token'
-      );
-      toast.success(`Welcome back, ${demo.name}!`);
+    try {
+      const res = await api.login({ email, password });
+      login(res.user, res.token);
+      toast.success(`Welcome back, ${res.user.fullname}!`);
       navigate('/dashboard');
-    } else {
-      toast.error('Invalid credentials. Try a demo account.');
+    } catch (err: any) {
+      toast.error(err.message || 'Login failed. Please check your credentials.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  };
-
-  const loginAsDemo = (account: typeof demoAccounts[number]) => {
-    login(
-      { id: account.role, fullname: account.name, email: account.email, role: account.role },
-      'mock-token'
-    );
-    toast.success(`Logged in as ${account.name}`);
-    navigate('/dashboard');
   };
 
   return (
@@ -83,27 +64,6 @@ export default function Login() {
               <Link to="/register" className="text-foreground underline underline-offset-4 hover:text-primary">
                 Register
               </Link>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Quick Demo Access</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-2">
-              {demoAccounts.map(account => (
-                <Button
-                  key={account.role}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => loginAsDemo(account)}
-                  className="text-xs capitalize"
-                >
-                  {account.role}
-                </Button>
-              ))}
             </div>
           </CardContent>
         </Card>
