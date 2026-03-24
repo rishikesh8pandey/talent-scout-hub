@@ -6,18 +6,29 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { api } from '@/lib/api';
 
 export default function CandidateProfile() {
   const [form, setForm] = useState({
     fullname: '', email: '', education: '', experience: '', skills: '',
     currentCompany: '', expectedSalary: '', noticePeriod: '', resume: null as File | null,
   });
+  const [submitting, setSubmitting] = useState(false);
 
   const update = (field: string, value: string) => setForm(prev => ({ ...prev, [field]: value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success('Profile submitted successfully!');
+    setSubmitting(true);
+    try {
+      const { resume, ...data } = form;
+      await api.submitProfile(data);
+      toast.success('Profile submitted successfully!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to submit profile');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -84,7 +95,9 @@ export default function CandidateProfile() {
                 <p className="text-xs text-muted-foreground">PDF, DOC, or DOCX (max 5MB)</p>
               </div>
 
-              <Button type="submit" className="w-full">Submit Profile</Button>
+              <Button type="submit" className="w-full" disabled={submitting}>
+                {submitting ? 'Submitting...' : 'Submit Profile'}
+              </Button>
             </form>
           </CardContent>
         </Card>

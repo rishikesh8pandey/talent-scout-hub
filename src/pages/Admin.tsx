@@ -9,8 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { mockCandidates, mockJobs, mockActivityLog, mockSurveyQuestions } from '@/lib/mock-data';
-import { DataSourceBadge } from '@/components/DataSourceBadge';
+import { ErrorState } from '@/components/ErrorState';
 import { useApiData } from '@/hooks/use-api-data';
 import { api } from '@/lib/api';
 import { Trash2, Plus } from 'lucide-react';
@@ -24,29 +23,55 @@ export default function Admin() {
   const fetchSurveys = useCallback(() => api.getSurveys(), []);
   const fetchActivity = useCallback(() => api.getActivityLog(), []);
 
-  const defaultUsers = [
-    { id: '1', name: 'Admin User', email: 'admin@demo.com', role: 'admin' },
-    { id: '2', name: 'HR Manager', email: 'hr@demo.com', role: 'hr' },
-    { id: '3', name: 'Tech Interviewer', email: 'interviewer@demo.com', role: 'interviewer' },
-    ...mockCandidates.slice(0, 3).map(c => ({ id: c.id, name: c.fullname, email: c.email, role: 'candidate' })),
-  ];
+  const { data: users, error: usersError, refetch: usersRefetch } = useApiData(fetchUsers, []);
+  const { data: jobs, error: jobsError, refetch: jobsRefetch } = useApiData(fetchJobs, []);
+  const { data: surveys, error: surveysError, refetch: surveysRefetch } = useApiData(fetchSurveys, []);
+  const { data: activity, error: activityError, refetch: activityRefetch } = useApiData(fetchActivity, []);
 
-  const { data: users, isLive: usersLive } = useApiData(fetchUsers, defaultUsers);
-  const { data: jobs, isLive: jobsLive } = useApiData(fetchJobs, mockJobs);
-  const { data: surveys, isLive: surveysLive } = useApiData(fetchSurveys, mockSurveyQuestions);
-  const { data: activity, isLive: activityLive } = useApiData(fetchActivity, mockActivityLog);
+  const handleDeleteUser = async (id: string) => {
+    try {
+      await api.deleteUser(id);
+      toast.success('User deleted');
+      usersRefetch();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete user');
+    }
+  };
 
-  const isLive = usersLive || jobsLive || surveysLive || activityLive;
+  const handleAddQuestion = async () => {
+    if (!newQuestion.question) { toast.error('Enter a question'); return; }
+    try {
+      await api.createSurvey({
+        question: newQuestion.question,
+        type: newQuestion.type,
+        options: newQuestion.type === 'multiple_choice' ? newQuestion.options.split(',').map(o => o.trim()) : undefined,
+      });
+      toast.success('Question added');
+      setNewQuestion({ question: '', type: 'multiple_choice', options: '' });
+      surveysRefetch();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to add question');
+    }
+  };
+
+  const handleCreateJob = async () => {
+    if (!newJob.title) { toast.error('Enter a job title'); return; }
+    try {
+      await api.createJob({ ...newJob, status: 'open' });
+      toast.success('Job created');
+      setNewJob({ title: '', department: '', location: '', type: 'Full-time' });
+      jobsRefetch();
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to create job');
+    }
+  };
 
   return (
     <DashboardLayout>
       <div>
-        <div className="flex items-center gap-3 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold font-serif">Admin Panel</h1>
-            <p className="text-muted-foreground">System management and configuration</p>
-          </div>
-          <DataSourceBadge isLive={isLive} />
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold font-serif">Admin Panel</h1>
+          <p className="text-muted-foreground">System management and configuration</p>
         </div>
 
         <Tabs defaultValue="users">
@@ -64,30 +89,34 @@ export default function Admin() {
                 <CardDescription>View and manage platform users</CardDescription>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(users as any[]).map((u: any) => (
-                      <TableRow key={u.id}>
-                        <TableCell className="font-medium">{u.name || u.fullname}</TableCell>
-                        <TableCell>{u.email}</TableCell>
-                        <TableCell className="capitalize">{u.role}</TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => toast.info('User deleted (mock)')}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </TableCell>
+                {usersError ? <ErrorState message={usersError} onRetry={usersRefetch} /> : (users as any[]).length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">No users found</p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Actions</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {(users as any[]).map((u: any) => (
+                        <TableRow key={u.id || u._id}>
+                          <TableCell className="font-medium">{u.name || u.fullname}</TableCell>
+                          <TableCell>{u.email}</TableCell>
+                          <TableCell className="capitalize">{u.role}</TableCell>
+                          <TableCell>
+                            <Button variant="ghost" size="icon" onClick={() => handleDeleteUser(u.id || u._id)}>
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -120,7 +149,7 @@ export default function Admin() {
                       </div>
                     )}
                   </div>
-                  <Button onClick={() => { toast.success('Question added (mock)'); setNewQuestion({ question: '', type: 'multiple_choice', options: '' }); }}>
+                  <Button onClick={handleAddQuestion}>
                     <Plus className="h-4 w-4 mr-1" /> Add Question
                   </Button>
                 </div>
@@ -130,17 +159,21 @@ export default function Admin() {
             <Card>
               <CardHeader><CardTitle className="text-lg">Existing Questions</CardTitle></CardHeader>
               <CardContent>
-                <div className="space-y-2">
-                  {(surveys as any[]).map((q: any, i: number) => (
-                    <div key={q.id} className="flex items-center justify-between py-2 px-3 bg-accent/50 rounded-md">
-                      <div>
-                        <p className="text-sm">{i + 1}. {q.question}</p>
-                        <p className="text-xs text-muted-foreground capitalize">{q.type.replace('_', '/')}</p>
+                {surveysError ? <ErrorState message={surveysError} onRetry={surveysRefetch} /> : (surveys as any[]).length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">No survey questions yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(surveys as any[]).map((q: any, i: number) => (
+                      <div key={q.id || q._id} className="flex items-center justify-between py-2 px-3 bg-accent/50 rounded-md">
+                        <div>
+                          <p className="text-sm">{i + 1}. {q.question}</p>
+                          <p className="text-xs text-muted-foreground capitalize">{q.type?.replace('_', '/')}</p>
+                        </div>
+                        <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
                       </div>
-                      <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -174,7 +207,7 @@ export default function Admin() {
                     </Select>
                   </div>
                 </div>
-                <Button className="mt-3" onClick={() => toast.success('Job created (mock)')}>
+                <Button className="mt-3" onClick={handleCreateJob}>
                   <Plus className="h-4 w-4 mr-1" /> Create Job
                 </Button>
               </CardContent>
@@ -183,28 +216,32 @@ export default function Admin() {
             <Card>
               <CardHeader><CardTitle className="text-lg">Existing Jobs</CardTitle></CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Department</TableHead>
-                      <TableHead>Location</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(jobs as any[]).map((j: any) => (
-                      <TableRow key={j.id}>
-                        <TableCell className="font-medium">{j.title}</TableCell>
-                        <TableCell>{j.department}</TableCell>
-                        <TableCell>{j.location}</TableCell>
-                        <TableCell>{j.type}</TableCell>
-                        <TableCell className={j.status === 'open' ? 'text-success' : 'text-muted-foreground'}>{j.status === 'open' ? 'Open' : 'Closed'}</TableCell>
+                {jobsError ? <ErrorState message={jobsError} onRetry={jobsRefetch} /> : (jobs as any[]).length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">No jobs created yet</p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Department</TableHead>
+                        <TableHead>Location</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Status</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {(jobs as any[]).map((j: any) => (
+                        <TableRow key={j.id || j._id}>
+                          <TableCell className="font-medium">{j.title}</TableCell>
+                          <TableCell>{j.department}</TableCell>
+                          <TableCell>{j.location}</TableCell>
+                          <TableCell>{j.type}</TableCell>
+                          <TableCell className={j.status === 'open' ? 'text-success' : 'text-muted-foreground'}>{j.status === 'open' ? 'Open' : 'Closed'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -216,17 +253,21 @@ export default function Admin() {
                 <CardDescription>Recent platform activity</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {(activity as any[]).map((a: any) => (
-                    <div key={a.id} className="flex items-start justify-between py-2 border-b border-border last:border-0">
-                      <div>
-                        <p className="text-sm">{a.action}</p>
-                        <p className="text-xs text-muted-foreground">{a.user}</p>
+                {activityError ? <ErrorState message={activityError} onRetry={activityRefetch} /> : (activity as any[]).length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">No activity logged yet</p>
+                ) : (
+                  <div className="space-y-3">
+                    {(activity as any[]).map((a: any) => (
+                      <div key={a.id || a._id} className="flex items-start justify-between py-2 border-b border-border last:border-0">
+                        <div>
+                          <p className="text-sm">{a.action}</p>
+                          <p className="text-xs text-muted-foreground">{a.user}</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground whitespace-nowrap">{a.date}</p>
                       </div>
-                      <p className="text-xs text-muted-foreground whitespace-nowrap">{a.date}</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

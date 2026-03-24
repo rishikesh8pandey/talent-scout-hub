@@ -4,7 +4,6 @@ type FetchState<T> = {
   data: T;
   loading: boolean;
   error: string | null;
-  isLive: boolean;
   refetch: () => void;
 };
 
@@ -15,7 +14,6 @@ export function useApiData<T>(
   const [data, setData] = useState<T>(fallback);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isLive, setIsLive] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -23,10 +21,9 @@ export function useApiData<T>(
     try {
       const result = await apiFn();
       setData(result);
-      setIsLive(true);
-    } catch {
+    } catch (err: any) {
+      setError(err?.message || 'Failed to fetch data');
       setData(fallback);
-      setIsLive(false);
     } finally {
       setLoading(false);
     }
@@ -36,5 +33,5 @@ export function useApiData<T>(
     fetchData();
   }, [fetchData]);
 
-  return { data, loading, error, isLive, refetch: fetchData };
+  return { data, loading, error, refetch: fetchData };
 }
