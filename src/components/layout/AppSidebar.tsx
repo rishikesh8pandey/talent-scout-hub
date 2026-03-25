@@ -38,8 +38,7 @@ export default function AppSidebar() {
   return (
     <aside className="fixed left-0 top-0 h-screen w-60 bg-card border-r border-border flex flex-col z-30">
       <div className="p-5 border-b border-border">
-        <h1 className="text-xl font-bold font-serif tracking-tight text-foreground">RecruitSurvey</h1>
-        <p className="text-xs text-muted-foreground mt-0.5 capitalize">{user.role} Portal</p>
+        <p className="text-xs text-muted-foreground capitalize">{user.role} Portal</p>
       </div>
 
       <nav className="flex-1 py-3 overflow-y-auto">

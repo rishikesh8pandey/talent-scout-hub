@@ -1,5 +1,5 @@
 """
-RecruitSurvey - Flask Backend Server
+Talent Scout Hub - Flask Backend Server
 Requires: pip install flask flask-cors pymongo flask-jwt-extended bcrypt
 Run: python server.py
 """
@@ -10,6 +10,7 @@ from flask_jwt_extended import JWTManager, create_access_token, jwt_required, ge
 from pymongo import MongoClient
 from bson import ObjectId
 from datetime import datetime, timedelta
+from collections import Counter
 import bcrypt
 import os
 
@@ -53,6 +54,18 @@ def log_activity(user, action):
         'action': action,
         'date': datetime.utcnow().isoformat()
     })
+
+
+def parse_iso_datetime(value):
+    """Best-effort ISO timestamp parser for legacy stored strings."""
+    if not value or not isinstance(value, str):
+        return None
+
+    normalized = value.replace('Z', '+00:00')
+    try:
+        return datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
 
 
 # ==================== AUTH ====================
@@ -307,6 +320,54 @@ def get_reports():
     avg_result = list(survey_responses_col.aggregate(avg_score_pipeline))
     avg_score = round(avg_result[0]['avg'], 1) if avg_result and avg_result[0].get('avg') else 0
 
+    # Monthly application trend for the last 6 months
+    now = datetime.utcnow()
+    month_buckets = []
+    year = now.year
+    month = now.month
+    for _ in range(6):
+        month_buckets.append((year, month))
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    month_buckets.reverse()
+
+    monthly_counts = {(y, m): 0 for y, m in month_buckets}
+    for candidate in candidates_col.find({}, {'created_at': 1, 'applied_at': 1}):
+        timestamp = parse_iso_datetime(candidate.get('created_at')) or parse_iso_datetime(candidate.get('applied_at'))
+        if timestamp is None:
+            continue
+        bucket = (timestamp.year, timestamp.month)
+        if bucket in monthly_counts:
+            monthly_counts[bucket] += 1
+
+    monthly_trend = [
+        {
+            'month': datetime(year=y, month=m, day=1).strftime('%b'),
+            'applicants': monthly_counts[(y, m)]
+        }
+        for y, m in month_buckets
+    ]
+
+    # Hiring source analysis across known source fields
+    source_counts = Counter()
+    for candidate in candidates_col.find({}, {'source': 1, 'hiringSource': 1, 'referralSource': 1}):
+        source = candidate.get('source') or candidate.get('hiringSource') or candidate.get('referralSource')
+        if isinstance(source, str) and source.strip():
+            source_counts[source.strip()] += 1
+
+    if not source_counts:
+        for application in applications_col.find({}, {'source': 1, 'hiringSource': 1, 'referralSource': 1}):
+            source = application.get('source') or application.get('hiringSource') or application.get('referralSource')
+            if isinstance(source, str) and source.strip():
+                source_counts[source.strip()] += 1
+
+    hiring_source_analysis = [
+        {'source': source, 'count': count}
+        for source, count in source_counts.most_common()
+    ]
+
     return jsonify({
         'totalApplicants': total,
         'shortlisted': shortlisted,
@@ -316,6 +377,8 @@ def get_reports():
         'underReview': under_review,
         'avgSurveyScore': avg_score,
         'departmentBreakdown': dept_breakdown,
+        'monthlyTrend': monthly_trend,
+        'hiringSourceAnalysis': hiring_source_analysis,
     })
 
 
@@ -385,5 +448,5 @@ if __name__ == '__main__':
     candidates_col.create_index('user_id')
     notifications_col.create_index('user_id')
 
-    print("🚀 RecruitSurvey API running on http://localhost:5000")
+    print("Talent Scout Hub API running on http://localhost:5000")
     app.run(debug=True, port=5000)

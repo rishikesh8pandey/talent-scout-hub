@@ -1,3 +1,3 @@
-# Welcome to your Lovable project
+# Talent Scout Hub
 
 TODO: Document your project here

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 type FetchState<T> = {
   data: T;
@@ -11,9 +11,14 @@ export function useApiData<T>(
   apiFn: () => Promise<T>,
   fallback: T
 ): FetchState<T> {
+  const fallbackRef = useRef(fallback);
   const [data, setData] = useState<T>(fallback);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fallbackRef.current = fallback;
+  }, [fallback]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -23,11 +28,11 @@ export function useApiData<T>(
       setData(result);
     } catch (err: any) {
       setError(err?.message || 'Failed to fetch data');
-      setData(fallback);
+      setData(fallbackRef.current);
     } finally {
       setLoading(false);
     }
-  }, [apiFn, fallback]);
+  }, [apiFn]);
 
   useEffect(() => {
     fetchData();
